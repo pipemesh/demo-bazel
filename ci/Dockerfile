@@ -1,3 +1,4 @@
+# Built again on 2026-11-30 so the image sits under its mesh's place (Pipemesh DESIGN-V148).
 # The image demo-bazel's CI builds in: a C++ toolchain (Bazel's Java
 # launcher needs one), bazelisk, bazel-diff, a Java runtime for the deploys'
 # smoke test, and the Bazel release named by
