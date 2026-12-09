@@ -37,6 +37,8 @@ dispatch:
 
     # A build that checks out the whole tree: bazel-diff hashes every
     # target, so it reads MODULE.bazel, .bazelrc, tools/ and every package.
+    # The tree comes without .git, so `extra` is hashed by content
+    # (bazel/fingerprint 1.3.2 and later).
     graph:
       job_type: build
       stage: graph
