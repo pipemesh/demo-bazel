@@ -14,10 +14,11 @@ libs/http    ─┴─ every service
   fingerprints every service with the `bazel/fingerprint@1` component
   (bazel-diff's target hashes: a fingerprint changes exactly when a
   change can change the service), and one `job_type: pipeline` job per
-  service consumes its fingerprint and dispatches when it changed (it
-  checks out nothing: the entry is its only input).
+  service hands the revision over when something that service's jobs read
+  changed.
 - `.pipemesh/service.yaml` — each service's own pipeline: build + test
-  with Bazel, then staging and production (`job_type: deploy`), which deploy
+  with Bazel (`checkout_fingerprint:` takes the graph's word for whether
+  its checkout changed), then staging and production (`job_type: deploy`), which deploy
   only a jar that is new to them, or a changed deploy script
   (`checkout: [deploy]`).
 - **Reports:** each service's build writes its Bazel test results as a

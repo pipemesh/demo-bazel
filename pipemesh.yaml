@@ -4,10 +4,11 @@
 #
 # How: the graph job fingerprints every deployable service from Bazel's
 # own target hashes (the bazel/fingerprint component, bazel-diff) and produces one
-# entry per service. Each dispatch job consumes its service's entry and
-# dispatches when it changed since that job last dispatched — so a
-# service that sat out ten commits still sees all ten when the next one
-# changes it, and a README or an unrelated dependency bump reaches no one.
+# entry per service, which that service's build reads. Each dispatch job
+# hands the revision over when something its child's jobs read changed since
+# it last did — so a service that sat out ten commits still sees all ten
+# when the next one changes it, and a README or an unrelated dependency bump
+# reaches no one.
 #
 # Every job says what it is (job_type:) and what it reads (checkout:); the
 # job type sets the defaults.
@@ -42,9 +43,9 @@ dispatch:
     graph:
       job_type: build
       stage: graph
-      # Every fingerprint also covers the Bazel release and flags, the
-      # service pipeline's config, its test report script and the deploy
-      # scripts.
+      # Every fingerprint also covers what the services' builds read outside
+      # the graph: the Bazel release and flags, the script that starts Bazel
+      # and the one that writes the test report.
       uses: bazel/fingerprint@1
       consumes:
         BUILD_IMAGE: build_ci/ci_image
@@ -58,7 +59,7 @@ dispatch:
       with:
         image: !env BUILD_IMAGE
         bazel: tools/bazelw
-        extra: .bazelversion .bazelrc .pipemesh/service.yaml tools/test-report.py deploy
+        extra: .bazelversion .bazelrc tools/bazelw tools/test-report.py
       produces:
         orders: fingerprints/orders
         payments: fingerprints/payments
@@ -66,54 +67,39 @@ dispatch:
         notifications: fingerprints/notifications
         catalog: fingerprints/catalog
 
-    # One child pipeline per service. The service body is shared, so each
-    # job watches only its own service's fingerprint: it hands the revision
-    # over only when that artifact changed.
+    # One child pipeline per service, all from the same body. Each job hands
+    # the revision over when something its child's jobs read changed: the
+    # service's own graph entry, deploy/ or the CI image.
     orders:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/orders]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: orders
+      with:
+        service: orders
     payments:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/payments]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: payments
+      with:
+        service: payments
     inventory:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/inventory]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: inventory
+      with:
+        service: inventory
     notifications:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/notifications]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: notifications
+      with:
+        service: notifications
     catalog:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/catalog]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: catalog
+      with:
+        service: catalog
 
 pipemesh:
   pipelines:

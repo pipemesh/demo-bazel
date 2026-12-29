@@ -1,17 +1,25 @@
 # See README.md for how revisions reach this pipeline and what it ships
 # (it runs in the CI image the dispatch pipeline builds: image: !env BUILD_IMAGE).
 # One service's pipeline. The dispatch pipeline registers it once per
-# service (orders, payments, …) with SERVICE set; each copy has its own
-# history, board and URL, and receives only the revisions the Bazel
-# graph says change that service.
+# service (orders, payments, …) with `service` set; each copy has its own
+# history, board and URL, and receives only the revisions that change
+# something its jobs read.
 type: pipeline
+params:
+  service:
+    type: string
+    required: true
+env:
+  SERVICE: ${{ params.service }}
 stages:
   - build
   - staging
   - production
 jobs:
   # A build checks out the whole tree: Bazel reads MODULE.bazel, .bazelrc,
-  # tools/ and every package the service depends on.
+  # tools/ and every package the service depends on. The graph's entry for
+  # the service says whether any of it changed for this service
+  # (checkout_fingerprint:).
   build:
     job_type: build
     stage: build
@@ -21,7 +29,10 @@ jobs:
     # any service already ran is fetched, not rebuilt.
     consumes:
       BUILD_IMAGE: ../build_ci/ci_image
+      INPUTS: ../graph/${{ params.service }}
     image: !env BUILD_IMAGE
+    checkout: true
+    checkout_fingerprint: !env INPUTS
     # External repositories: downloaded once per MODULE.bazel.lock.
     cache:
       key: bazel-repo-${checksum:MODULE.bazel.lock}
